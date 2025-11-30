@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <title>Teddy Bear Bedroom Gallery</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            touch-action: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+        }
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd9 50%, #f48fb1 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+        #loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loading-teddy {
+            font-size: 80px;
+            animation: bounce 1s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        .loading-text {
+            margin-top: 20px;
+            font-size: 24px;
+            color: #880e4f;
+            font-weight: bold;
+        }
+        .loading-bar {
+            width: 200px;
+            height: 10px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 10px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        .loading-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #e91e63, #ff4081);
+            border-radius: 10px;
+            animation: loading 2s ease-in-out infinite;
+        }
+        @keyframes loading {
+            0% { width: 0%; }
+            50% { width: 80%; }
+            100% { width: 100%; }
+        }
+        
+        /* Joystick Styles */
+        #joystick-container {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            z-index: 100;
+        }
+        #joystick-base {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, rgba(255,182,193,0.5) 100%);
+            border: 3px solid rgba(255,105,180,0.6);
+            border-radius: 50%;
+            position: relative;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(255,105,180,0.3), inset 0 0 30px rgba(255,255,255,0.2);
+        }
+        #joystick-stick {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(145deg, #ff69b4, #ff1493);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 15px rgba(255,20,147,0.5), inset 0 2px 10px rgba(255,255,255,0.3);
+            cursor: pointer;
+            transition: box-shadow 0.2s;
+        }
+        #joystick-stick:active {
+            box-shadow: 0 2px 10px rgba(255,20,147,0.8), inset 0 2px 10px rgba(255,255,255,0.3);
+        }
+        
+        /* Look Joystick */
+        #look-joystick-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 100;
+        }
+        #look-joystick-base {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, rgba(186,85,211,0.5) 100%);
+            border: 3px solid rgba(186,85,211,0.6);
+            border-radius: 50%;
+            position: relative;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(186,85,211,0.3), inset 0 0 30px rgba(255,255,255,0.2);
+        }
+        #look-joystick-stick {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(145deg, #da70d6, #9932cc);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 15px rgba(153,50,204,0.5), inset 0 2px 10px rgba(255,255,255,0.3);
+            cursor: pointer;
+        }
+        
+        /* Labels */
+        .joystick-label {
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            margin-top: 8px;
+            background: rgba(255,105,180,0.7);
+            padding: 4px 12px;
+            border-radius: 12px;
+        }
+        
+        /* Info Panel */
+        #info-panel {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, rgba(255,182,193,0.9) 0%, rgba(255,105,180,0.9) 100%);
+            padding: 12px 24px;
+            border-radius: 25px;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(255,105,180,0.4);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #info-panel span {
+            font-size: 20px;
+        }
+        
+        /* Fullscreen button */
+        #fullscreen-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ff69b4, #ff1493);
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(255,20,147,0.4);
+            font-size: 20px;
+        }
+        
+        @media (min-width: 768px) {
+            #joystick-base, #look-joystick-base {
+                width: 140px;
+                height: 140px;
+            }
+            #joystick-stick, #look-joystick-stick {
+                width: 60px;
+                height: 60px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div class="loading-teddy">🧸</div>
+        <div class="loading-text">Welcome to Teddy's Gallery</div>
+        <div class="loading-bar">
+            <div class="loading-progress"></div>
+        </div>
+        <p style="margin-top: 15px; color: #ad1457;">Loading your cozy bedroom...</p>
+    </div>
+
+    <!-- Info Panel -->
+    <div id="info-panel">
+        <span>🧸</span>
+        <span>Happy Birthday Gopuooooi👀👀</span>
+    </div>
+
+    <!-- Fullscreen Button -->
+    <button id="fullscreen-btn">⛶</button>
+
+    <!-- Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Movement Joystick -->
+    <div id="joystick-container">
+        <div id="joystick-base">
+            <div id="joystick-stick"></div>
+        </div>
+        <div class="joystick-label">MOVE</div>
+    </div>
+
+    <!-- Look Joystick -->
+    <div id="look-joystick-container">
+        <div id="look-joystick-base">
+            <div id="look-joystick-stick"></div>
+        </div>
+        <div class="joystick-label">LOOK</div>
+    </div>
+
+    <script>
+        // Sample images for the 16 paintings (using picsum for variety)
+        const paintingImages = [
+            'https://i.postimg.cc/LXpWhxj6/download.jpg',
+            'https://i.postimg.cc/4x846hWH/download.jpg',
+            'https://i.postimg.cc/9MwfFFt0/download.jpg',
+            'https://i.postimg.cc/kX32G8pc/download.jpg',
+            'https://i.postimg.cc/hjYKkFHw/download.jpg',
+            'https://i.postimg.cc/rw4gWSVx/download.jpg',
+            'https://i.postimg.cc/tJftng8m/download.jpg',
+            'https://i.postimg.cc/QtYcvtNL/download.jpg',
+            'https://i.postimg.cc/tJVnfNmF/download.jpg',
+            'https://i.postimg.cc/VNGRP4D8/download.jpg',
+            'https://i.postimg.cc/G3YkXcw3/download.jpg',
+            'https://i.postimg.cc/prY5RLRX/download.jpg',
+            'https://i.postimg.cc/zfsyhgfK/download.jpg',
+            'https://i.postimg.cc/KcNYGVt3/download.jpg',
+            'https://i.postimg.cc/wMTgRqDH/download.jpg',
+            'https://i.postimg.cc/GpwRJJvZ/download.jpg'
+        ];
+
+        // Three.js Setup
+        let scene, camera, renderer;
+        let moveJoystick = { active: false, x: 0, y: 0 };
+        let lookJoystick = { active: false, x: 0, y: 0 };
+        let cameraRotation = { x: 0, y: 0 };
+        
+        // Room boundaries
+        const ROOM_SIZE = 20;
+        const WALL_MARGIN = 1.5;
+        const ROOM_HEIGHT = 8;
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xfff0f5);
+            scene.fog = new THREE.Fog(0xfff0f5, 10, 35);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Lighting
+            setupLighting();
+
+            // Create Room
+            createRoom();
+
+            // Create Furniture & Teddy Bears
+            createFurniture();
+            createTeddyBears();
+
+            // Create Paintings
+            createPaintings();
+
+            // Event Listeners
+            setupJoysticks();
+            window.addEventListener('resize', onWindowResize);
+
+            // Hide loading screen
+            setTimeout(() => {
+                document.getElementById('loading-screen').classList.add('hidden');
+            }, 2000);
+
+            // Fullscreen
+            document.getElementById('fullscreen-btn').addEventListener('click', toggleFullscreen);
+
+            // Start animation
+            animate();
+        }
+
+        function setupLighting() {
+            // Ambient light - warm pink tint
+            const ambient = new THREE.AmbientLight(0xffb6c1, 0.4);
+            scene.add(ambient);
+
+            // Main ceiling light
+            const ceilingLight = new THREE.PointLight(0xfff5ee, 1, 30);
+            ceilingLight.position.set(0, 7, 0);
+            ceilingLight.castShadow = true;
+            ceilingLight.shadow.mapSize.width = 1024;
+            ceilingLight.shadow.mapSize.height = 1024;
+            scene.add(ceilingLight);
+
+            // Chandelier glow
+            const chandelierGlow = new THREE.PointLight(0xffb6c1, 0.8, 15);
+            chandelierGlow.position.set(0, 6.5, 0);
+            scene.add(chandelierGlow);
+
+            // Corner lights for ambiance
+            const cornerPositions = [
+                [-8, 5, -8], [8, 5, -8], [-8, 5, 8], [8, 5, 8]
+            ];
+            cornerPositions.forEach(pos => {
+                const light = new THREE.PointLight(0xffc0cb, 0.3, 12);
+                light.position.set(...pos);
+                scene.add(light);
+            });
+
+            // Spot lights on paintings
+            const spotlightPositions = [
+                { pos: [-9, 6, 0], target: [-10, 2.5, 0] },
+                { pos: [9, 6, 0], target: [10, 2.5, 0] },
+                { pos: [0, 6, -9], target: [0, 2.5, -10] },
+                { pos: [0, 6, 9], target: [0, 2.5, 10] }
+            ];
+            spotlightPositions.forEach(({ pos, target }) => {
+                const spot = new THREE.SpotLight(0xffffff, 0.5, 15, Math.PI / 6, 0.5);
+                spot.position.set(...pos);
+                spot.target.position.set(...target);
+                scene.add(spot);
+                scene.add(spot.target);
+            });
+        }
+
+        function createRoom() {
+            const textureLoader = new THREE.TextureLoader();
+
+            // Floor - Pink carpet pattern
+            const floorGeometry = new THREE.PlaneGeometry(ROOM_SIZE * 2, ROOM_SIZE * 2);
+            const floorCanvas = document.createElement('canvas');
+            floorCanvas.width = 512;
+            floorCanvas.height = 512;
+            const floorCtx = floorCanvas.getContext('2d');
+            
+            // Create carpet pattern
+            floorCtx.fillStyle = '#ffb6c1';
+            floorCtx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 512; i += 8) {
+                for (let j = 0; j < 512; j += 8) {
+                    floorCtx.fillStyle = Math.random() > 0.5 ? '#ffc0cb' : '#ffb6c1';
+                    floorCtx.fillRect(i, j, 8, 8);
+                }
+            }
+            
+            const floorTexture = new THREE.CanvasTexture(floorCanvas);
+            floorTexture.wrapS = THREE.RepeatWrapping;
+            floorTexture.wrapT = THREE.RepeatWrapping;
+            floorTexture.repeat.set(4, 4);
+            
+            const floorMaterial = new THREE.MeshStandardMaterial({ 
+                map: floorTexture,
+                roughness: 0.8
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Ceiling
+            const ceilingGeometry = new THREE.PlaneGeometry(ROOM_SIZE * 2, ROOM_SIZE * 2);
+            const ceilingMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xfff5ee,
+                roughness: 0.9
+            });
+            const ceiling = new THREE.Mesh(ceilingGeometry, ceilingMaterial);
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = ROOM_HEIGHT;
+            scene.add(ceiling);
+
+            // Chandelier
+            createChandelier();
+
+            // Walls with pink/white pattern
+            createWalls();
+
+            // Baseboards
+            createBaseboards();
+        }
+
+        function createWalls() {
+            const wallHeight = ROOM_HEIGHT;
+            const wallWidth = ROOM_SIZE * 2;
+
+            // Wall texture - striped pattern
+            const wallCanvas = document.createElement('canvas');
+            wallCanvas.width = 256;
+            wallCanvas.height = 512;
+            const wallCtx = wallCanvas.getContext('2d');
+            
+            // Pink and white stripes
+            for (let i = 0; i < 256; i += 32) {
+                wallCtx.fillStyle = i % 64 === 0 ? '#fff5ee' : '#ffe4e9';
+                wallCtx.fillRect(i, 0, 32, 512);
+            }
+            
+            const wallTexture = new THREE.CanvasTexture(wallCanvas);
+            wallTexture.wrapS = THREE.RepeatWrapping;
+            wallTexture.wrapT = THREE.RepeatWrapping;
+            wallTexture.repeat.set(8, 2);
+
+            const wallMaterial = new THREE.MeshStandardMaterial({ 
+                map: wallTexture,
+                roughness: 0.7,
+                side: THREE.DoubleSide
+            });
+
+            // Four walls
+            const walls = [
+                { pos: [0, wallHeight/2, -ROOM_SIZE], rot: [0, 0, 0] },
+                { pos: [0, wallHeight/2, ROOM_SIZE], rot: [0, Math.PI, 0] },
+                { pos: [-ROOM_SIZE, wallHeight/2, 0], rot: [0, Math.PI/2, 0] },
+                { pos: [ROOM_SIZE, wallHeight/2, 0], rot: [0, -Math.PI/2, 0] }
+            ];
+
+            walls.forEach(({ pos, rot }) => {
+                const wallGeo = new THREE.PlaneGeometry(wallWidth, wallHeight);
+                const wall = new THREE.Mesh(wallGeo, wallMaterial);
+                wall.position.set(...pos);
+                wall.rotation.set(...rot);
+                wall.receiveShadow = true;
+                scene.add(wall);
+            });
+        }
+
+        function createBaseboards() {
+            const baseboardMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const baseboardHeight = 0.3;
+            const baseboardDepth = 0.1;
+
+            const positions = [
+                { pos: [0, baseboardHeight/2, -ROOM_SIZE + baseboardDepth/2], size: [ROOM_SIZE * 2, baseboardHeight, baseboardDepth] },
+                { pos: [0, baseboardHeight/2, ROOM_SIZE - baseboardDepth/2], size: [ROOM_SIZE * 2, baseboardHeight, baseboardDepth] },
+                { pos: [-ROOM_SIZE + baseboardDepth/2, baseboardHeight/2, 0], size: [baseboardDepth, baseboardHeight, ROOM_SIZE * 2] },
+                { pos: [ROOM_SIZE - baseboardDepth/2, baseboardHeight/2, 0], size: [baseboardDepth, baseboardHeight, ROOM_SIZE * 2] }
+            ];
+
+            positions.forEach(({ pos, size }) => {
+                const geo = new THREE.BoxGeometry(...size);
+                const baseboard = new THREE.Mesh(geo, baseboardMaterial);
+                baseboard.position.set(...pos);
+                scene.add(baseboard);
+            });
+        }
+
+        function createChandelier() {
+            const chandelierGroup = new THREE.Group();
+
+            // Main body
+            const bodyGeo = new THREE.CylinderGeometry(0.3, 0.5, 0.8, 16);
+            const bodyMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffd700,
+                metalness: 0.8,
+                roughness: 0.2
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            chandelierGroup.add(body);
+
+            // Crystal drops
+            const crystalMat = new THREE.MeshStandardMaterial({
+                color: 0xffc0cb,
+                transparent: true,
+                opacity: 0.8,
+                metalness: 0.1,
+                roughness: 0.1
+            });
+
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const crystalGeo = new THREE.OctahedronGeometry(0.15);
+                const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+                crystal.position.set(Math.cos(angle) * 0.6, -0.5, Math.sin(angle) * 0.6);
+                chandelierGroup.add(crystal);
+
+                // Chain
+                const chainGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.3);
+                const chain = new THREE.Mesh(chainGeo, bodyMat);
+                chain.position.set(Math.cos(angle) * 0.5, -0.2, Math.sin(angle) * 0.5);
+                chandelierGroup.add(chain);
+            }
+
+            // Hanging chain
+            const hangChainGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.5);
+            const hangChain = new THREE.Mesh(hangChainGeo, bodyMat);
+            hangChain.position.y = 1.1;
+            chandelierGroup.add(hangChain);
+
+            chandelierGroup.position.set(0, 6.5, 0);
+            scene.add(chandelierGroup);
+        }
+
+        function createFurniture() {
+            // Bed
+            createBed();
+            
+            // Nightstands
+            createNightstand(-6, -7);
+            createNightstand(6, -7);
+            
+            // Vanity table
+            createVanity();
+            
+            // Wardrobe
+            createWardrobe();
+            
+            // Rug
+            createRug();
+            
+            // Curtains
+            createCurtains();
+
+            //cake
+            createBirthdayCake(7.5, 1.8, -0.5);
+
+            //balloons
+            createBalloons(5, 0, 6, 15);
+            
+        }
+
+        function createBed() {
+            const bedGroup = new THREE.Group();
+
+            // Bed frame
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const frameGeo = new THREE.BoxGeometry(5, 0.5, 6);
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            frame.position.y = 0.5;
+            frame.castShadow = true;
+            bedGroup.add(frame);
+
+            // Mattress
+            const mattressMat = new THREE.MeshStandardMaterial({ color: 0xffb6c1 });
+            const mattressGeo = new THREE.BoxGeometry(4.8, 0.4, 5.8);
+            const mattress = new THREE.Mesh(mattressGeo, mattressMat);
+            mattress.position.y = 0.95;
+            bedGroup.add(mattress);
+
+            // Pillows
+            const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfff0f5 });
+            const pillowGeo = new THREE.BoxGeometry(1.5, 0.4, 1);
+            [-1.2, 1.2].forEach(x => {
+                const pillow = new THREE.Mesh(pillowGeo, pillowMat);
+                pillow.position.set(x, 1.35, -2);
+                bedGroup.add(pillow);
+            });
+
+            // Headboard
+            const headboardGeo = new THREE.BoxGeometry(5.2, 3, 0.3);
+            const headboard = new THREE.Mesh(headboardGeo, frameMat);
+            headboard.position.set(0, 2, -3);
+            bedGroup.add(headboard);
+
+            // Blanket
+            const blanketMat = new THREE.MeshStandardMaterial({ color: 0xff69b4 });
+            const blanketGeo = new THREE.BoxGeometry(4.6, 0.2, 4);
+            const blanket = new THREE.Mesh(blanketGeo, blanketMat);
+            blanket.position.set(0, 1.25, 0.5);
+            bedGroup.add(blanket);
+
+            bedGroup.position.set(0, 0, -6);
+            scene.add(bedGroup);
+        }
+
+        function createNightstand(x, z) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+
+            const bodyGeo = new THREE.BoxGeometry(1.2, 1.5, 1.2);
+            const body = new THREE.Mesh(bodyGeo, mat);
+            body.position.y = 0.75;
+            body.castShadow = true;
+            group.add(body);
+
+            // Lamp
+            const lampBaseMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+            const lampBaseGeo = new THREE.CylinderGeometry(0.15, 0.2, 0.3);
+            const lampBase = new THREE.Mesh(lampBaseGeo, lampBaseMat);
+            lampBase.position.y = 1.65;
+            group.add(lampBase);
+
+            const lampShadeMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffb6c1,
+                transparent: true,
+                opacity: 0.9,
+                emissive: 0xffb6c1,
+                emissiveIntensity: 0.3
+            });
+            const lampShadeGeo = new THREE.CylinderGeometry(0.25, 0.35, 0.4, 16, 1, true);
+            const lampShade = new THREE.Mesh(lampShadeGeo, lampShadeMat);
+            lampShade.position.y = 2;
+            group.add(lampShade);
+
+            // Lamp light
+            const lampLight = new THREE.PointLight(0xffb6c1, 0.5, 5);
+            lampLight.position.y = 2;
+            group.add(lampLight);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+        }
+
+        function createVanity() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+
+            // Table
+            const tableGeo = new THREE.BoxGeometry(3, 1.8, 1);
+            const table = new THREE.Mesh(tableGeo, mat);
+            table.position.y = 0.9;
+            table.castShadow = true;
+            group.add(table);
+
+            // Mirror frame
+            const mirrorFrameMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+            const mirrorFrameGeo = new THREE.BoxGeometry(2.2, 2.5, 0.1);
+            const mirrorFrame = new THREE.Mesh(mirrorFrameGeo, mirrorFrameMat);
+            mirrorFrame.position.set(0, 3, -0.4);
+            group.add(mirrorFrame);
+
+            // Mirror
+            const mirrorMat = new THREE.MeshStandardMaterial({ 
+                color: 0xadd8e6,
+                metalness: 0.9,
+                roughness: 0.1
+            });
+            const mirrorGeo = new THREE.PlaneGeometry(2, 2.2);
+            const mirror = new THREE.Mesh(mirrorGeo, mirrorMat);
+            mirror.position.set(0, 3, -0.3);
+            group.add(mirror);
+
+            // Stool
+            const stoolMat = new THREE.MeshStandardMaterial({ color: 0xffb6c1 });
+            const stoolSeatGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 16);
+            const stoolSeat = new THREE.Mesh(stoolSeatGeo, stoolMat);
+            stoolSeat.position.set(0, 1, 1.5);
+            group.add(stoolSeat);
+
+            const stoolLegGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.9);
+            const stoolLeg = new THREE.Mesh(stoolLegGeo, mat);
+            stoolLeg.position.set(0, 0.45, 1.5);
+            group.add(stoolLeg);
+
+            group.position.set(8, 0, 0);
+            group.rotation.y = -Math.PI / 2;
+            scene.add(group);
+        }
+
+        function createWardrobe() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+
+            const bodyGeo = new THREE.BoxGeometry(4, 5, 1.5);
+            const body = new THREE.Mesh(bodyGeo, mat);
+            body.position.y = 2.5;
+            body.castShadow = true;
+            group.add(body);
+
+            // Doors
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0xfff0f5 });
+            [-0.95, 0.95].forEach(x => {
+                const doorGeo = new THREE.BoxGeometry(1.8, 4.6, 0.1);
+                const door = new THREE.Mesh(doorGeo, doorMat);
+                door.position.set(x, 2.5, 0.75);
+                group.add(door);
+
+                // Handle
+                const handleMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+                const handleGeo = new THREE.SphereGeometry(0.1);
+                const handle = new THREE.Mesh(handleGeo, handleMat);
+                handle.position.set(x + (x > 0 ? -0.6 : 0.6), 2.5, 0.85);
+                group.add(handle);
+            });
+
+            group.position.set(-8, 0, 0);
+            group.rotation.y = Math.PI / 2;
+            scene.add(group);
+        }
+
+        function createRug() {
+            const rugCanvas = document.createElement('canvas');
+            rugCanvas.width = 512;
+            rugCanvas.height = 512;
+            const ctx = rugCanvas.getContext('2d');
+
+            // Create circular gradient rug pattern
+            const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+            gradient.addColorStop(0, '#ff69b4');
+            gradient.addColorStop(0.3, '#ffb6c1');
+            gradient.addColorStop(0.6, '#ff69b4');
+            gradient.addColorStop(0.8, '#ffb6c1');
+            gradient.addColorStop(1, '#ff69b4');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Add decorative circles
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            [80, 160, 240].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(256, 256, r, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+
+            const rugTexture = new THREE.CanvasTexture(rugCanvas);
+            const rugMat = new THREE.MeshStandardMaterial({ 
+                map: rugTexture,
+                roughness: 0.9
+            });
+            const rugGeo = new THREE.CircleGeometry(4, 32);
+            const rug = new THREE.Mesh(rugGeo, rugMat);
+            rug.rotation.x = -Math.PI / 2;
+            rug.position.set(0, 0.01, 2);
+            scene.add(rug);
+        }
+
+        function createCurtains() {
+            const curtainMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffb6c1,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.9
+            });
+
+            // Fake window with curtains on back wall
+            const windowGroup = new THREE.Group();
+
+            // Window frame
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const frameGeo = new THREE.BoxGeometry(3.2, 4.2, 0.2);
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            windowGroup.add(frame);
+
+            // Window glass (glowing to simulate daylight)
+            const glassMat = new THREE.MeshStandardMaterial({ 
+                color: 0x87ceeb,
+                emissive: 0x87ceeb,
+                emissiveIntensity: 0.3,
+                transparent: true,
+                opacity: 0.7
+            });
+            const glassGeo = new THREE.PlaneGeometry(2.8, 3.8);
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.z = 0.05;
+            windowGroup.add(glass);
+
+            // Curtains
+            [-2, 2].forEach(x => {
+                const curtainGeo = new THREE.PlaneGeometry(1.5, 5);
+                const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+                curtain.position.set(x, 0, 0.2);
+                windowGroup.add(curtain);
+            });
+
+            // Curtain rod
+            const rodMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+            const rodGeo = new THREE.CylinderGeometry(0.05, 0.05, 6);
+            const rod = new THREE.Mesh(rodGeo, rodMat);
+            rod.rotation.z = Math.PI / 2;
+            rod.position.y = 2.7;
+            windowGroup.add(rod);
+
+            windowGroup.position.set(0, 3.5, 9.8);
+            windowGroup.rotation.y = Math.PI;
+            scene.add(windowGroup);
+        }
+
+        function createTeddyBears() {
+            const teddyPositions = [
+                // On the bed
+                { pos: [0, 1.6, -5.5], scale: 0.6, rot: 0 },
+                { pos: [1.5, 1.6, -5], scale: 0.4, rot: 0.3 },
+                { pos: [-1.5, 1.6, -5], scale: 0.4, rot: -0.3 },
+                // On floor
+                { pos: [5, 0, 5], scale: 0.8, rot: -0.5 },
+                { pos: [-5, 0, 5], scale: 0.7, rot: 0.5 },
+                { pos: [7, 0, -5], scale: 0.5, rot: 1 },
+                { pos: [-7, 0, -5], scale: 0.6, rot: -1 },
+                // On nightstands
+                { pos: [-6, 1.6, -7], scale: 0.3, rot: 0.2 },
+                { pos: [6, 1.6, -7], scale: 0.3, rot: -0.2 },
+                // Corner teddies
+                { pos: [8, 0, 8], scale: 1, rot: -0.8 },
+                { pos: [-8, 0, 8], scale: 0.9, rot: 0.8 },
+                // Near vanity
+                { pos: [6, 0, 2], scale: 0.5, rot: -1.5 },
+            ];
+
+            teddyPositions.forEach(({ pos, scale, rot }) => {
+                createTeddyBear(pos[0], pos[1], pos[2], scale, rot);
+            });
+        }
+
+        function createTeddyBear(x, y, z, scale = 1, rotY = 0) {
+            const teddyGroup = new THREE.Group();
+            
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd2691e });
+            const lightMat = new THREE.MeshStandardMaterial({ color: 0xf5deb3 });
+            const noseMat = new THREE.MeshStandardMaterial({ color: 0x2f1810 });
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const bowMat = new THREE.MeshStandardMaterial({ color: 0xff69b4 });
+
+            // Body
+            const bodyGeo = new THREE.SphereGeometry(0.6, 16, 16);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.y = 1.2;
+            body.position.y = 0.6;
+            body.castShadow = true;
+            teddyGroup.add(body);
+
+            // Tummy
+            const tummyGeo = new THREE.SphereGeometry(0.35, 16, 16);
+            const tummy = new THREE.Mesh(tummyGeo, lightMat);
+            tummy.position.set(0, 0.5, 0.35);
+            teddyGroup.add(tummy);
+
+            // Head
+            const headGeo = new THREE.SphereGeometry(0.5, 16, 16);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.position.y = 1.5;
+            head.castShadow = true;
+            teddyGroup.add(head);
+
+            // Snout
+            const snoutGeo = new THREE.SphereGeometry(0.2, 16, 16);
+            const snout = new THREE.Mesh(snoutGeo, lightMat);
+            snout.position.set(0, 1.4, 0.4);
+            teddyGroup.add(snout);
+
+            // Nose
+            const noseGeo = new THREE.SphereGeometry(0.08, 8, 8);
+            const nose = new THREE.Mesh(noseGeo, noseMat);
+            nose.position.set(0, 1.45, 0.58);
+            teddyGroup.add(nose);
+
+            // Eyes
+            [-0.15, 0.15].forEach(offsetX => {
+                const eyeGeo = new THREE.SphereGeometry(0.07, 8, 8);
+                const eye = new THREE.Mesh(eyeGeo, eyeMat);
+                eye.position.set(offsetX, 1.6, 0.4);
+                teddyGroup.add(eye);
+
+                // Eye shine
+                const shineGeo = new THREE.SphereGeometry(0.025, 8, 8);
+                const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const shine = new THREE.Mesh(shineGeo, shineMat);
+                shine.position.set(offsetX + 0.02, 1.62, 0.45);
+                teddyGroup.add(shine);
+            });
+
+            // Ears
+            [-0.35, 0.35].forEach(offsetX => {
+                const earGeo = new THREE.SphereGeometry(0.18, 16, 16);
+                const ear = new THREE.Mesh(earGeo, bodyMat);
+                ear.position.set(offsetX, 1.9, 0);
+                teddyGroup.add(ear);
+
+                const innerEarGeo = new THREE.SphereGeometry(0.1, 16, 16);
+                const innerEar = new THREE.Mesh(innerEarGeo, lightMat);
+                innerEar.position.set(offsetX, 1.88, 0.08);
+                teddyGroup.add(innerEar);
+            });
+
+            // Arms
+            [-0.55, 0.55].forEach(offsetX => {
+                const armGeo = new THREE.SphereGeometry(0.22, 16, 16);
+                const arm = new THREE.Mesh(armGeo, bodyMat);
+                arm.scale.y = 1.5;
+                arm.position.set(offsetX, 0.7, 0.2);
+                arm.rotation.z = offsetX > 0 ? -0.5 : 0.5;
+                teddyGroup.add(arm);
+            });
+
+            // Legs
+            [-0.25, 0.25].forEach(offsetX => {
+                const legGeo = new THREE.SphereGeometry(0.25, 16, 16);
+                const leg = new THREE.Mesh(legGeo, bodyMat);
+                leg.scale.x = 1.3;
+                leg.position.set(offsetX, 0.15, 0.3);
+                teddyGroup.add(leg);
+
+                // Paw pad
+                const padGeo = new THREE.SphereGeometry(0.15, 16, 16);
+                const pad = new THREE.Mesh(padGeo, lightMat);
+                pad.position.set(offsetX, 0.1, 0.5);
+                teddyGroup.add(pad);
+            });
+
+            // Bow
+            const bowGroup = new THREE.Group();
+            const bowCenterGeo = new THREE.SphereGeometry(0.08, 8, 8);
+            const bowCenter = new THREE.Mesh(bowCenterGeo, bowMat);
+            bowGroup.add(bowCenter);
+
+            [-0.12, 0.12].forEach(offsetX => {
+                const loopGeo = new THREE.TorusGeometry(0.08, 0.04, 8, 16);
+                const loop = new THREE.Mesh(loopGeo, bowMat);
+                loop.position.x = offsetX;
+                loop.rotation.y = Math.PI / 2;
+                bowGroup.add(loop);
+            });
+
+            bowGroup.position.set(0, 1.1, 0.5);
+            teddyGroup.add(bowGroup);
+
+            teddyGroup.scale.set(scale, scale, scale);
+            teddyGroup.position.set(x, y, z);
+            teddyGroup.rotation.y = rotY;
+            scene.add(teddyGroup);
+        }
+
+
+
+        function createBirthdayCake(x, y, z) {
+    const cakeGroup = new THREE.Group();
+    const icingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+    const candleMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa500 });
+
+    // Base Layer 1 (Wider)
+    const layer1Geo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 32);
+    const layer1 = new THREE.Mesh(layer1Geo, new THREE.MeshStandardMaterial({ color: 0xd988a0 })); // Dusty Pink
+    layer1.position.y = 0.1;
+    cakeGroup.add(layer1);
+
+    // Layer 2 (Smaller)
+    const layer2Geo = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 32);
+    const layer2 = new THREE.Mesh(layer2Geo, icingMat);
+    layer2.position.y = 0.3;
+    cakeGroup.add(layer2);
+
+    // Layer 3 (Top)
+    const layer3Geo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 32);
+    const layer3 = new THREE.Mesh(layer3Geo, new THREE.MeshStandardMaterial({ color: 0xd988a0 })); 
+    layer3.position.y = 0.5;
+    cakeGroup.add(layer3);
+
+    // Candles (Simplified)
+    for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2;
+        const candleX = Math.cos(angle) * 0.2;
+        const candleZ = Math.sin(angle) * 0.2;
+
+        const candleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.2);
+        const candle = new THREE.Mesh(candleGeo, candleMat);
+        candle.position.set(candleX, 0.6 + 0.1, candleZ);
+        cakeGroup.add(candle);
+
+        // Flame (PointLight for glow and a Mesh for visual)
+        const flameMeshGeo = new THREE.SphereGeometry(0.015);
+        const flameMesh = new THREE.Mesh(flameMeshGeo, flameMat);
+        flameMesh.position.set(candleX, 0.82, candleZ);
+        cakeGroup.add(flameMesh);
+
+        const flameLight = new THREE.PointLight(0xffaa00, 0.5, 0.5);
+        flameLight.position.set(candleX, 0.85, candleZ);
+        cakeGroup.add(flameLight);
+    }
+
+    // Set position relative to the ground
+    cakeGroup.position.set(x, y + 0.01, z);
+    scene.add(cakeGroup);
+}
+
+
+function createBalloons(x, y, z, count = 10) {
+    const balloonColors = [0xff69b4, 0xffd700, 0xf5f5dc, 0xd988a0]; // Pink, Gold, Cream, Dusty Rose
+    const balloonGroup = new THREE.Group();
+    const balloonGeo = new THREE.SphereGeometry(0.4, 16, 16);
+
+    for (let i = 0; i < count; i++) {
+        const color = balloonColors[Math.floor(Math.random() * balloonColors.length)];
+        const balloonMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.1, metalness: 0.1 });
+        const balloon = new THREE.Mesh(balloonGeo, balloonMat);
+
+        // Random offset for clustered look
+        const offsetX = (Math.random() - 0.5) * 2.5; 
+        const offsetZ = (Math.random() - 0.5) * 2.5;
+        const offsetY = Math.random() * 1.5;
+
+        balloon.position.set(offsetX, offsetY, offsetZ);
+
+        // Subtle glow light
+        const balloonLight = new THREE.PointLight(color, 0.2, 3);
+        balloonLight.position.copy(balloon.position);
+        
+        balloonGroup.add(balloon);
+        balloonGroup.add(balloonLight);
+    }
+    
+    // Set the group origin
+    balloonGroup.position.set(x, y + 2.5, z); // Start balloons higher up
+    scene.add(balloonGroup);
+}
+
+
+
+
+
+        function createPaintings() {
+    const textureLoader = new THREE.TextureLoader();
+
+    // --- FIX 1: ENABLE CORS ---
+    // This allows the loader to fetch images from picsum.photos
+    textureLoader.setCrossOrigin('anonymous'); 
+
+    const paintingWidth = 2;
+    const paintingHeight = 2.5;
+    const frameDepth = 0.15;
+
+    // ... (Your wallConfigs array remains the same) ...
+    const wallConfigs = [
+       // ... keep your existing wallConfigs logic here ...
+       // (I omitted it for brevity, paste your existing array here)
+       { wall: 'back', positions: [{ x: -6, y: 3.5, z: -ROOM_SIZE + 0.1 }, { x: -2, y: 3.5, z: -ROOM_SIZE + 0.1 }, { x: 2, y: 3.5, z: -ROOM_SIZE + 0.1 }, { x: 6, y: 3.5, z: -ROOM_SIZE + 0.1 }], rotation: 0 },
+       { wall: 'front', positions: [{ x: -6, y: 3.5, z: ROOM_SIZE - 0.1 }, { x: -2, y: 3.5, z: ROOM_SIZE - 0.1 }, { x: 2, y: 3.5, z: ROOM_SIZE - 0.1 }, { x: 6, y: 3.5, z: ROOM_SIZE - 0.1 }], rotation: Math.PI },
+       { wall: 'left', positions: [{ x: -ROOM_SIZE + 0.1, y: 3.5, z: -6 }, { x: -ROOM_SIZE + 0.1, y: 3.5, z: -2 }, { x: -ROOM_SIZE + 0.1, y: 3.5, z: 2 }, { x: -ROOM_SIZE + 0.1, y: 3.5, z: 6 }], rotation: Math.PI / 2 },
+       { wall: 'right', positions: [{ x: ROOM_SIZE - 0.1, y: 3.5, z: -6 }, { x: ROOM_SIZE - 0.1, y: 3.5, z: -2 }, { x: ROOM_SIZE - 0.1, y: 3.5, z: 2 }, { x: ROOM_SIZE - 0.1, y: 3.5, z: 6 }], rotation: -Math.PI / 2 }
+    ];
+
+    let imageIndex = 0;
+
+    wallConfigs.forEach(config => {
+        config.positions.forEach(pos => {
+            if (imageIndex >= paintingImages.length) return;
+
+            const paintingGroup = new THREE.Group();
+
+            // 1. Frame
+            const frameMat = new THREE.MeshStandardMaterial({
+                color: 0xffd700,
+                metalness: 0.6,
+                roughness: 0.3
+            });
+            const frameGeo = new THREE.BoxGeometry(paintingWidth + 0.3, paintingHeight + 0.3, frameDepth);
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            frame.castShadow = true;
+            paintingGroup.add(frame);
+
+            // 2. Inner Mat (White border)
+            const matGeo = new THREE.BoxGeometry(paintingWidth + 0.1, paintingHeight + 0.1, frameDepth + 0.01);
+            const matMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const mat = new THREE.Mesh(matGeo, matMat);
+            mat.position.z = 0.01; 
+            paintingGroup.add(mat);
+
+            // 3. Canvas (The Image)
+            const canvasGeo = new THREE.PlaneGeometry(paintingWidth, paintingHeight);
+            
+            // Placeholder: Use BasicMaterial so it shows up even without light
+            const placeholderMat = new THREE.MeshBasicMaterial({ color: 0xffb6c1 }); 
+            const canvas = new THREE.Mesh(canvasGeo, placeholderMat);
+            
+            // Positioning: Push it slightly forward to avoid Z-fighting (glitching)
+            canvas.position.z = (frameDepth / 2) + 0.02; 
+            paintingGroup.add(canvas);
+
+            // Load Texture
+            const imgUrl = paintingImages[imageIndex];
+            
+            // --- FIX 2: ERROR HANDLING ---
+            textureLoader.load(
+                imgUrl, 
+                (texture) => {
+                    texture.colorSpace = THREE.SRGBColorSpace;
+                    
+                    // Update material when loaded
+                    // Using BasicMaterial ensures it is visible even if your lighting is dim
+                    canvas.material = new THREE.MeshBasicMaterial({ 
+                        map: texture
+                    });
+                    
+                    // If you definitely have lights and want shadows, use this instead:
+                    /* canvas.material = new THREE.MeshStandardMaterial({ 
+                        map: texture,
+                        roughness: 0.5 
+                    });
+                    */
+                    canvas.material.needsUpdate = true;
+                },
+                undefined, // onProgress
+                (err) => {
+                    console.error("Error loading texture:", err);
+                }
+            );
+
+            // 4. Corners (Decoration)
+            const cornerMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.7, roughness: 0.2 });
+            const cornerPositions = [
+                [-paintingWidth/2 - 0.1, paintingHeight/2 + 0.1],
+                [paintingWidth/2 + 0.1, paintingHeight/2 + 0.1],
+                [-paintingWidth/2 - 0.1, -paintingHeight/2 - 0.1],
+                [paintingWidth/2 + 0.1, -paintingHeight/2 - 0.1]
+            ];
+            cornerPositions.forEach(([cx, cy]) => {
+                const cornerGeo = new THREE.SphereGeometry(0.08, 8, 8);
+                const corner = new THREE.Mesh(cornerGeo, cornerMat);
+                corner.position.set(cx, cy, frameDepth / 2);
+                paintingGroup.add(corner);
+            });
+
+            // Set final position of the group
+            paintingGroup.position.set(pos.x, pos.y, pos.z);
+            paintingGroup.rotation.y = config.rotation;
+            
+            scene.add(paintingGroup);
+            imageIndex++;
+        });
+    });
+}
+
+        function setupJoysticks() {
+            // Movement joystick
+            const moveStick = document.getElementById('joystick-stick');
+            const moveBase = document.getElementById('joystick-base');
+            
+            // Look joystick
+            const lookStick = document.getElementById('look-joystick-stick');
+            const lookBase = document.getElementById('look-joystick-base');
+
+            function handleJoystick(stick, base, joystickState, e) {
+                e.preventDefault();
+                const rect = base.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                
+                let clientX, clientY;
+                if (e.touches) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                let deltaX = clientX - centerX;
+                let deltaY = clientY - centerY;
+                
+                const maxDistance = rect.width / 2 - 25;
+                const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                
+                if (distance > maxDistance) {
+                    deltaX = (deltaX / distance) * maxDistance;
+                    deltaY = (deltaY / distance) * maxDistance;
+                }
+
+                stick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+                
+                joystickState.x = deltaX / maxDistance;
+                if (stick === moveStick) {
+             // Movement: Stick Up (negative deltaY) should mean move Forward (positive state Y)
+             joystickState.y = -(deltaY / maxDistance); 
+        } else {
+             // Look (Pitch): Stick Up (negative deltaY) should mean look Up (negative state Y)
+             joystickState.y = deltaY / maxDistance; 
+        }
+
+                
+            }
+
+            function resetJoystick(stick, joystickState) {
+                stick.style.transform = 'translate(-50%, -50%)';
+                joystickState.active = false;
+                joystickState.x = 0;
+                joystickState.y = 0;
+            }
+
+            // Movement joystick events
+            moveBase.addEventListener('touchstart', (e) => {
+                moveJoystick.active = true;
+                handleJoystick(moveStick, moveBase, moveJoystick, e);
+            });
+            moveBase.addEventListener('touchmove', (e) => {
+                if (moveJoystick.active) handleJoystick(moveStick, moveBase, moveJoystick, e);
+            });
+            moveBase.addEventListener('touchend', () => resetJoystick(moveStick, moveJoystick));
+
+            moveBase.addEventListener('mousedown', (e) => {
+                moveJoystick.active = true;
+                handleJoystick(moveStick, moveBase, moveJoystick, e);
+            });
+            document.addEventListener('mousemove', (e) => {
+                if (moveJoystick.active) handleJoystick(moveStick, moveBase, moveJoystick, e);
+            });
+            document.addEventListener('mouseup', () => resetJoystick(moveStick, moveJoystick));
+
+            // Look joystick events
+            lookBase.addEventListener('touchstart', (e) => {
+                lookJoystick.active = true;
+                handleJoystick(lookStick, lookBase, lookJoystick, e);
+            });
+            lookBase.addEventListener('touchmove', (e) => {
+                if (lookJoystick.active) handleJoystick(lookStick, lookBase, lookJoystick, e);
+            });
+            lookBase.addEventListener('touchend', () => resetJoystick(lookStick, lookJoystick));
+
+            lookBase.addEventListener('mousedown', (e) => {
+                lookJoystick.active = true;
+                handleJoystick(lookStick, lookBase, lookJoystick, e);
+            });
+            document.addEventListener('mousemove', (e) => {
+                if (lookJoystick.active) handleJoystick(lookStick, lookBase, lookJoystick, e);
+            });
+            document.addEventListener('mouseup', () => resetJoystick(lookStick, lookJoystick));
+        }
+
+        function updateCamera() {
+            const moveSpeed = 0.08;
+            const lookSpeed = 0.03;
+
+            // Update camera rotation based on look joystick
+            cameraRotation.y -= lookJoystick.x * lookSpeed;
+            cameraRotation.x -= lookJoystick.y * lookSpeed;
+            
+            // Clamp vertical look
+            cameraRotation.x = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, cameraRotation.x));
+
+            // Calculate movement direction
+            const forward = new THREE.Vector3(
+                Math.sin(cameraRotation.y),
+                0,
+                Math.cos(cameraRotation.y)
+            );
+            const right = new THREE.Vector3(
+                Math.cos(cameraRotation.y),
+                0,
+                -Math.sin(cameraRotation.y)
+            );
+
+            // Move camera
+            let newX = camera.position.x;
+            let newZ = camera.position.z;
+
+            newX -= forward.x * moveJoystick.y * moveSpeed;
+            newZ -= forward.z * moveJoystick.y * moveSpeed;
+            newX += right.x * moveJoystick.x * moveSpeed;
+            newZ += right.z * moveJoystick.x * moveSpeed;
+
+            // Apply boundaries
+            const boundary = ROOM_SIZE - WALL_MARGIN;
+            newX = Math.max(-boundary, Math.min(boundary, newX));
+            newZ = Math.max(-boundary, Math.min(boundary, newZ));
+
+            camera.position.x = newX;
+            camera.position.z = newZ;
+
+            // Apply rotation
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = cameraRotation.y;
+            camera.rotation.x = cameraRotation.x;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
